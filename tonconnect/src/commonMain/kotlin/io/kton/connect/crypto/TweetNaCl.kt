@@ -15,18 +15,17 @@ internal object TweetNaCl {
         return out
     }
 
-    fun box(message: ByteArray, nonce: ByteArray, recipientPublic: ByteArray, senderSecret: ByteArray): ByteArray {
-        require(nonce.size == 24 && recipientPublic.size == 32 && senderSecret.size >= 32)
-        val key = ByteArray(32)
-        cryptoBoxBefore(key, recipientPublic, senderSecret)
-        return secretbox(message, nonce, key)
-    }
+    fun box(message: ByteArray, nonce: ByteArray, recipientPublic: ByteArray, senderSecret: ByteArray): ByteArray =
+        secretbox(message, nonce, boxBefore(nonce, recipientPublic, senderSecret))
 
-    fun boxOpen(box: ByteArray, nonce: ByteArray, senderPublic: ByteArray, recipientSecret: ByteArray): ByteArray? {
-        require(nonce.size == 24 && senderPublic.size == 32 && recipientSecret.size >= 32)
+    fun boxOpen(box: ByteArray, nonce: ByteArray, senderPublic: ByteArray, recipientSecret: ByteArray): ByteArray? =
+        secretboxOpen(box, nonce, boxBefore(nonce, senderPublic, recipientSecret))
+
+    private fun boxBefore(nonce: ByteArray, peerPublic: ByteArray, secret: ByteArray): ByteArray {
+        require(nonce.size == 24 && peerPublic.size == 32 && secret.size >= 32)
         val key = ByteArray(32)
-        cryptoBoxBefore(key, senderPublic, recipientSecret)
-        return secretboxOpen(box, nonce, key)
+        cryptoBoxBefore(key, peerPublic, secret)
+        return key
     }
 
     fun secretbox(message: ByteArray, nonce: ByteArray, key: ByteArray): ByteArray {
@@ -43,32 +42,6 @@ internal object TweetNaCl {
         val opened = ByteArray(padded.size)
         if (cryptoSecretboxOpen(opened, padded, padded.size, nonce, key) != 0) return null
         return opened.copyOfRange(32, opened.size)
-    }
-
-    fun sha512(message: ByteArray): ByteArray {
-        val out = ByteArray(64)
-        cryptoHash(out, message, message.size)
-        return out
-    }
-
-    fun signPublicKey(seed: ByteArray): ByteArray {
-        require(seed.size == 32)
-        val publicKey = ByteArray(32)
-        val secretKey = ByteArray(64)
-        seed.copyInto(secretKey)
-        cryptoSignKeypair(publicKey, secretKey, seeded = true)
-        return publicKey
-    }
-
-    fun signDetached(message: ByteArray, seed: ByteArray): ByteArray {
-        require(seed.size == 32)
-        val publicKey = ByteArray(32)
-        val secretKey = ByteArray(64)
-        seed.copyInto(secretKey)
-        cryptoSignKeypair(publicKey, secretKey, seeded = true)
-        val signed = ByteArray(64 + message.size)
-        cryptoSign(signed, message, secretKey)
-        return signed.copyOf(64)
     }
 
     fun signVerify(message: ByteArray, signature: ByteArray, publicKey: ByteArray): Boolean {
@@ -89,7 +62,7 @@ private val sigma = byteArrayOf(
 private val nine = ByteArray(32).also { it[0] = 9 }
 private val zero16 = ByteArray(16)
 
-private fun gf(init: IntArray = intArrayOf()): DoubleArray {
+internal fun gf(init: IntArray = intArrayOf()): DoubleArray {
     val out = DoubleArray(16)
     for (i in init.indices) out[i] = init[i].toDouble()
     return out
@@ -172,7 +145,7 @@ private fun Double.toJsInt32(): Int {
     return mod.toLong().toInt()
 }
 
-private fun u8(bytes: ByteArray, index: Int): Int = bytes[index].toInt() and 0xFF
+internal fun u8(bytes: ByteArray, index: Int): Int = bytes[index].toInt() and 0xFF
 
 private fun ld32(x: ByteArray, i: Int): Int =
     (u8(x, i + 3) shl 24) or (u8(x, i + 2) shl 16) or (u8(x, i + 1) shl 8) or u8(x, i)
@@ -270,6 +243,16 @@ private fun cryptoStream(c: ByteArray, length: Int, nonce: ByteArray, key: ByteA
 
 private val minusp = intArrayOf(5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 252)
 
+private fun carryPoly1305(h: IntArray, startCarry: Int): Int {
+    var u = startCarry
+    for (jj in 0 until 16) {
+        u += h[jj]
+        h[jj] = u and 255
+        u = u ushr 8
+    }
+    return u + h[16]
+}
+
 private fun add1305(h: IntArray, c: IntArray) {
     var u = 0
     for (j in 0 until 17) {
@@ -314,22 +297,10 @@ private fun cryptoOnetimeAuth(out: ByteArray, outpos: Int, m: ByteArray, mpos0: 
             }
         }
         for (i in 0 until 17) h[i] = x[i]
-        var u = 0
-        for (jj in 0 until 16) {
-            u += h[jj]
-            h[jj] = u and 255
-            u = u ushr 8
-        }
-        u += h[16]
+        var u = carryPoly1305(h, 0)
         h[16] = u and 3
         u = 5 * (u ushr 2)
-        for (jj in 0 until 16) {
-            u += h[jj]
-            h[jj] = u and 255
-            u = u ushr 8
-        }
-        u += h[16]
-        h[16] = u
+        h[16] = carryPoly1305(h, u)
     }
     for (j in 0 until 17) g[j] = h[j]
     add1305(h, minusp)
@@ -438,25 +409,19 @@ private fun M(o: DoubleArray, a: DoubleArray, b: DoubleArray) {
 
 private fun S(o: DoubleArray, a: DoubleArray) = M(o, a, a)
 
-private fun inv25519(o: DoubleArray, input: DoubleArray) {
+private fun powMod(o: DoubleArray, input: DoubleArray, topBit: Int, shouldMultiply: (Int) -> Boolean) {
     val c = gf()
     for (i in 0 until 16) c[i] = input[i]
-    for (a in 253 downTo 0) {
+    for (a in topBit downTo 0) {
         S(c, c)
-        if (a != 2 && a != 4) M(c, c, input)
+        if (shouldMultiply(a)) M(c, c, input)
     }
     for (i in 0 until 16) o[i] = c[i]
 }
 
-private fun pow2523(o: DoubleArray, input: DoubleArray) {
-    val c = gf()
-    for (i in 0 until 16) c[i] = input[i]
-    for (a in 250 downTo 0) {
-        S(c, c)
-        if (a != 1) M(c, c, input)
-    }
-    for (i in 0 until 16) o[i] = c[i]
-}
+private fun inv25519(o: DoubleArray, input: DoubleArray) = powMod(o, input, 253) { it != 2 && it != 4 }
+
+private fun pow2523(o: DoubleArray, input: DoubleArray) = powMod(o, input, 250) { it != 1 }
 
 private fun cryptoScalarmult(q: ByteArray, n: ByteArray, p: ByteArray) {
     val z = ByteArray(32)
@@ -626,7 +591,7 @@ private fun cryptoHashBlocks(state: ByteArray, message: ByteArray, length: Int):
     return n
 }
 
-private fun cryptoHash(out: ByteArray, message: ByteArray, length: Int) {
+internal fun cryptoHash(out: ByteArray, message: ByteArray, length: Int) {
     val h = ByteArray(64)
     sha512Iv.copyInto(h)
     cryptoHashBlocks(h, message, length)
@@ -669,7 +634,7 @@ private fun cswap(p: Array<DoubleArray>, q: Array<DoubleArray>, b: Int) {
     for (i in 0 until 4) sel25519(p[i], q[i], b)
 }
 
-private fun pack(r: ByteArray, p: Array<DoubleArray>) {
+internal fun pack(r: ByteArray, p: Array<DoubleArray>) {
     val tx = gf(); val ty = gf(); val zi = gf()
     inv25519(zi, p[2])
     M(tx, p[0], zi)
@@ -706,7 +671,7 @@ private fun scalarmult(p: Array<DoubleArray>, q: Array<DoubleArray>, s: ByteArra
     }
 }
 
-private fun scalarbase(p: Array<DoubleArray>, s: ByteArray) {
+internal fun scalarbase(p: Array<DoubleArray>, s: ByteArray) {
     val q = Array(4) { gf() }
     set25519(q[0], X)
     set25519(q[1], Y)
@@ -715,18 +680,7 @@ private fun scalarbase(p: Array<DoubleArray>, s: ByteArray) {
     scalarmult(p, q, s)
 }
 
-private fun cryptoSignKeypair(publicKey: ByteArray, secretKey: ByteArray, seeded: Boolean) {
-    val d = ByteArray(64)
-    val p = Array(4) { gf() }
-    cryptoHash(d, secretKey.copyOf(32), 32)
-    d[0] = (u8(d, 0) and 248).toByte()
-    d[31] = ((u8(d, 31) and 127) or 64).toByte()
-    scalarbase(p, d)
-    pack(publicKey, p)
-    publicKey.copyInto(secretKey, 32)
-}
-
-private fun modL(r: ByteArray, rOff: Int, x: DoubleArray) {
+internal fun modL(r: ByteArray, rOff: Int, x: DoubleArray) {
     for (i in 63 downTo 32) {
         var carry = 0.0
         var j = i - 32
@@ -753,38 +707,11 @@ private fun modL(r: ByteArray, rOff: Int, x: DoubleArray) {
     }
 }
 
-private fun reduce(r: ByteArray) {
+internal fun reduce(r: ByteArray) {
     val x = DoubleArray(64)
     for (i in 0 until 64) x[i] = u8(r, i).toDouble()
     for (i in 0 until 64) r[i] = 0
     modL(r, 0, x)
-}
-
-private fun cryptoSign(sm: ByteArray, message: ByteArray, secretKey: ByteArray) {
-    val d = ByteArray(64)
-    val h = ByteArray(64)
-    val r = ByteArray(64)
-    val x = DoubleArray(64)
-    val p = Array(4) { gf() }
-    cryptoHash(d, secretKey.copyOf(32), 32)
-    d[0] = (u8(d, 0) and 248).toByte()
-    d[31] = ((u8(d, 31) and 127) or 64).toByte()
-    val n = message.size
-    message.copyInto(sm, 64)
-    d.copyInto(sm, 32, 32, 64)
-    val nonceInput = sm.copyOfRange(32, 32 + n + 32)
-    cryptoHash(r, nonceInput, nonceInput.size)
-    reduce(r)
-    scalarbase(p, r)
-    pack(sm, p)
-    secretKey.copyInto(sm, 32, 32, 64)
-    cryptoHash(h, sm.copyOf(n + 64), n + 64)
-    reduce(h)
-    for (i in 0 until 32) x[i] = u8(r, i).toDouble()
-    for (i in 0 until 32) {
-        for (j in 0 until 32) x[i + j] += u8(h, i) * u8(d, j).toDouble()
-    }
-    modL(sm, 32, x)
 }
 
 private fun unpackneg(r: Array<DoubleArray>, p: ByteArray): Int {

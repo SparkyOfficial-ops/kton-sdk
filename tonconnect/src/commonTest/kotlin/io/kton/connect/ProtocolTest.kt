@@ -1,7 +1,7 @@
 package io.kton.connect
 
 import io.kton.connect.bridge.SseParser
-import io.kton.connect.crypto.base64UrlToBytes
+import io.kton.connect.crypto.base64Decode
 import io.kton.connect.protocol.ConnectItem
 import io.kton.connect.protocol.ConnectOptions
 import io.kton.connect.protocol.ConnectRequest
@@ -68,7 +68,7 @@ class ProtocolTest {
             validUntil = 10,
         )
         val encoded = io.kton.connect.protocol.embeddedParameter(EmbeddedAction.SendTransaction(transaction))
-        val json = encoded.base64UrlToBytes().decodeToString()
+        val json = base64Decode(encoded, url = true).decodeToString()
         assertEquals("""{"m":"st","n":"-239","vu":10,"ms":[{"a":"EQ","am":"1000"}]}""", json)
         val query = connectQuery(
             "aa",

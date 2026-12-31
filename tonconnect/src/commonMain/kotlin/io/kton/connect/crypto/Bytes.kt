@@ -33,8 +33,6 @@ internal fun String.base64ToBytes(): ByteArray = base64Decode(this, url = false)
 
 internal fun ByteArray.toBase64UrlNoPadding(): String = base64(BASE64_URL, pad = false)
 
-internal fun String.base64UrlToBytes(): ByteArray = base64Decode(this, url = true)
-
 private const val BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 private const val BASE64_URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 
@@ -45,29 +43,30 @@ private fun ByteArray.base64(alphabet: String, pad: Boolean): String {
         val n = ((this[i].toInt() and 0xFF) shl 16) or
             ((this[i + 1].toInt() and 0xFF) shl 8) or
             (this[i + 2].toInt() and 0xFF)
-        out.append(alphabet[(n ushr 18) and 63])
-        out.append(alphabet[(n ushr 12) and 63])
-        out.append(alphabet[(n ushr 6) and 63])
-        out.append(alphabet[n and 63])
+        appendBase64Chunk(out, alphabet, n, 4)
         i += 3
     }
     val rem = size - i
     if (rem == 1) {
         val n = (this[i].toInt() and 0xFF) shl 16
-        out.append(alphabet[(n ushr 18) and 63])
-        out.append(alphabet[(n ushr 12) and 63])
+        appendBase64Chunk(out, alphabet, n, 2)
         if (pad) out.append("==")
     } else if (rem == 2) {
         val n = ((this[i].toInt() and 0xFF) shl 16) or ((this[i + 1].toInt() and 0xFF) shl 8)
-        out.append(alphabet[(n ushr 18) and 63])
-        out.append(alphabet[(n ushr 12) and 63])
-        out.append(alphabet[(n ushr 6) and 63])
+        appendBase64Chunk(out, alphabet, n, 3)
         if (pad) out.append('=')
     }
     return out.toString()
 }
 
-private fun base64Decode(input: String, url: Boolean): ByteArray {
+private fun appendBase64Chunk(out: StringBuilder, alphabet: String, value: Int, chars: Int) {
+    out.append(alphabet[(value ushr 18) and 63])
+    out.append(alphabet[(value ushr 12) and 63])
+    if (chars >= 3) out.append(alphabet[(value ushr 6) and 63])
+    if (chars >= 4) out.append(alphabet[value and 63])
+}
+
+internal fun base64Decode(input: String, url: Boolean): ByteArray {
     val alphabet = if (url) BASE64_URL else BASE64
     val out = ArrayList<Byte>(input.length * 3 / 4)
     var buffer = 0

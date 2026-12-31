@@ -2,9 +2,16 @@ package io.kton.connect
 
 import io.kton.connect.crypto.SessionCrypto
 import io.kton.connect.crypto.TweetNaCl
+import io.kton.connect.crypto.cryptoHash
+import io.kton.connect.crypto.gf
 import io.kton.connect.crypto.hexToBytes
+import io.kton.connect.crypto.modL
+import io.kton.connect.crypto.pack
+import io.kton.connect.crypto.reduce
+import io.kton.connect.crypto.scalarbase
 import io.kton.connect.crypto.sha256
 import io.kton.connect.crypto.toHex
+import io.kton.connect.crypto.u8
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -25,7 +32,7 @@ class CryptoTest {
         assertEquals(
             "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a" +
                 "2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f",
-            TweetNaCl.sha512("abc".encodeToByteArray()).toHex(),
+            sha512("abc".encodeToByteArray()).toHex(),
         )
     }
 
@@ -91,7 +98,7 @@ class CryptoTest {
     @Test
     fun ed25519VerifyMatchesTweetNaCl() {
         val seed = ByteArray(32) { 7 }
-        val publicKey = TweetNaCl.signPublicKey(seed)
+        val publicKey = signPublicKey(seed)
         assertEquals("ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c", publicKey.toHex())
         val message = "ton-connect".encodeToByteArray()
         val signature = (
@@ -99,6 +106,70 @@ class CryptoTest {
                 "51fffca6dec9e4f5da4e4700091d441f96cf2adb5688a9cd43c3085ef9bc3c01"
             ).hexToBytes()
         assertTrue(TweetNaCl.signVerify(message, signature, publicKey))
-        assertContentEquals(signature, TweetNaCl.signDetached(message, seed))
+        assertContentEquals(signature, signDetached(message, seed))
     }
+}
+
+private fun sha512(message: ByteArray): ByteArray {
+    val out = ByteArray(64)
+    cryptoHash(out, message, message.size)
+    return out
+}
+
+private fun cryptoSignKeypair(publicKey: ByteArray, secretKey: ByteArray) {
+    val d = ByteArray(64)
+    val p = Array(4) { gf() }
+    cryptoHash(d, secretKey.copyOf(32), 32)
+    d[0] = (u8(d, 0) and 248).toByte()
+    d[31] = ((u8(d, 31) and 127) or 64).toByte()
+    scalarbase(p, d)
+    pack(publicKey, p)
+    publicKey.copyInto(secretKey, 32)
+}
+
+private fun signPublicKey(seed: ByteArray): ByteArray {
+    require(seed.size == 32)
+    val publicKey = ByteArray(32)
+    val secretKey = ByteArray(64)
+    seed.copyInto(secretKey)
+    cryptoSignKeypair(publicKey, secretKey)
+    return publicKey
+}
+
+private fun signDetached(message: ByteArray, seed: ByteArray): ByteArray {
+    require(seed.size == 32)
+    val publicKey = ByteArray(32)
+    val secretKey = ByteArray(64)
+    seed.copyInto(secretKey)
+    cryptoSignKeypair(publicKey, secretKey)
+    val signed = ByteArray(64 + message.size)
+    cryptoSign(signed, message, secretKey)
+    return signed.copyOf(64)
+}
+
+private fun cryptoSign(sm: ByteArray, message: ByteArray, secretKey: ByteArray) {
+    val d = ByteArray(64)
+    val h = ByteArray(64)
+    val r = ByteArray(64)
+    val x = DoubleArray(64)
+    val p = Array(4) { gf() }
+    cryptoHash(d, secretKey.copyOf(32), 32)
+    d[0] = (u8(d, 0) and 248).toByte()
+    d[31] = ((u8(d, 31) and 127) or 64).toByte()
+    val n = message.size
+    message.copyInto(sm, 64)
+    d.copyInto(sm, 32, 32, 64)
+    val nonceInput = sm.copyOfRange(32, 32 + n + 32)
+    cryptoHash(r, nonceInput, nonceInput.size)
+    reduce(r)
+    scalarbase(p, r)
+    pack(sm, p)
+    secretKey.copyInto(sm, 32, 32, 64)
+    cryptoHash(h, sm.copyOf(n + 64), n + 64)
+    reduce(h)
+    for (i in 0 until 32) x[i] = u8(r, i).toDouble()
+    for (i in 0 until 32) {
+        for (j in 0 until 32) x[i + j] += u8(h, i) * u8(d, j).toDouble()
+    }
+    modL(sm, 32, x)
 }
