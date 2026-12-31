@@ -110,7 +110,7 @@ private fun writeInt32BE(out: ByteArray, offset: Int, value: Int) {
     out[offset + 3] = value.toByte()
 }
 
-private fun writeInt32LE(out: ByteArray, offset: Int, value: Int) {
+internal fun writeInt32LE(out: ByteArray, offset: Int, value: Int) {
     out[offset] = value.toByte()
     out[offset + 1] = (value ushr 8).toByte()
     out[offset + 2] = (value ushr 16).toByte()

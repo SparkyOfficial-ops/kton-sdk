@@ -7,7 +7,7 @@ internal class Cell(val bits: BooleanArray, val refs: List<Cell>) {
     val hash: ByteArray by lazy { sha256(representation()) }
 
     private fun representation(): ByteArray {
-        val data = topUp()
+        val data = topPacked()
         val d2 = bits.size / 8 + data.size
         val out = ByteArray(2 + data.size + refs.size * 34)
         out[0] = refs.size.toByte()
@@ -24,21 +24,6 @@ internal class Cell(val bits: BooleanArray, val refs: List<Cell>) {
             offset += 32
         }
         return out
-    }
-
-    private fun topUp(): ByteArray {
-        val length = (bits.size + 7) / 8
-        val data = ByteArray(length)
-        for (index in bits.indices) {
-            if (!bits[index]) continue
-            val shift = 7 - (index % 8)
-            data[index / 8] = (data[index / 8].toInt() or (1 shl shift)).toByte()
-        }
-        if (bits.size % 8 != 0) {
-            val shift = 7 - (bits.size % 8)
-            data[bits.size / 8] = (data[bits.size / 8].toInt() or (1 shl shift)).toByte()
-        }
-        return data
     }
 }
 
@@ -196,10 +181,7 @@ internal fun Cell.toBoc(): ByteArray {
     val crc = crc32c(body, body.size)
     val out = ByteArray(body.size + 4)
     body.copyInto(out)
-    out[body.size] = crc.toByte()
-    out[body.size + 1] = (crc ushr 8).toByte()
-    out[body.size + 2] = (crc ushr 16).toByte()
-    out[body.size + 3] = (crc ushr 24).toByte()
+    writeInt32LE(out, body.size, crc)
     return out
 }
 
@@ -238,15 +220,15 @@ private fun Cell.topPacked(): ByteArray {
     val length = (bits.size + 7) / 8
     val data = ByteArray(length)
     for (index in bits.indices) {
-        if (!bits[index]) continue
-        val shift = 7 - (index % 8)
-        data[index / 8] = (data[index / 8].toInt() or (1 shl shift)).toByte()
+        if (bits[index]) setBit(data, index)
     }
-    if (bits.size % 8 != 0) {
-        val shift = 7 - (bits.size % 8)
-        data[bits.size / 8] = (data[bits.size / 8].toInt() or (1 shl shift)).toByte()
-    }
+    if (bits.size % 8 != 0) setBit(data, bits.size)
     return data
+}
+
+private fun setBit(data: ByteArray, index: Int) {
+    val shift = 7 - (index % 8)
+    data[index / 8] = (data[index / 8].toInt() or (1 shl shift)).toByte()
 }
 
 private class Cursor(private val data: ByteArray, var position: Int) {

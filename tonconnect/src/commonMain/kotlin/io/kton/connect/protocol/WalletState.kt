@@ -81,7 +81,6 @@ internal fun buildWallet(
         stateInitBase64 = root.toBoc().toBase64(),
         address = "$workchain:${root.hash.toHex()}",
         publicKeyHex = publicKey.toHex(),
-        version = version,
     )
 }
 
@@ -89,7 +88,6 @@ internal data class BuiltWallet(
     val stateInitBase64: String,
     val address: String,
     val publicKeyHex: String,
-    val version: WalletVersion,
 )
 
 private fun readWallet(root: Cell): WalletContract {
