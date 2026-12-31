@@ -16,16 +16,20 @@ class QrCode(val size: Int, private val modules: BooleanArray) {
         val svg = StringBuilder(size * size * 24)
         svg.append("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 $dimension $dimension" shape-rendering="crispEdges">""")
         svg.append("""<rect width="100%" height="100%" fill="#ffffff"/>""")
-        for (y in 0 until size) {
-            for (x in 0 until size) {
-                if (!isDark(x, y)) continue
-                val left = (x + quietZone) * moduleSize
-                val top = (y + quietZone) * moduleSize
-                svg.append("""<rect x="$left" y="$top" width="$moduleSize" height="$moduleSize" fill="#000000"/>""")
-            }
+        forEachDarkModule(moduleSize, quietZone) { left, top ->
+            svg.append("""<rect x="$left" y="$top" width="$moduleSize" height="$moduleSize" fill="#000000"/>""")
         }
         svg.append("</svg>")
         return svg.toString()
+    }
+
+    internal inline fun forEachDarkModule(moduleSize: Int, quietZone: Int, action: (originX: Int, originY: Int) -> Unit) {
+        for (y in 0 until size) {
+            for (x in 0 until size) {
+                if (!isDark(x, y)) continue
+                action((x + quietZone) * moduleSize, (y + quietZone) * moduleSize)
+            }
+        }
     }
 }
 
