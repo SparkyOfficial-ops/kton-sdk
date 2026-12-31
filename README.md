@@ -9,15 +9,15 @@
 
 Из этого репозитория: `implementation(project(":tonconnect"))`.
 
-Из Maven Local после `gradlew publishToMavenLocal`:
+Из Maven Central:
 
 ```kotlin
 dependencies {
-    implementation("io.kton:tonconnect:0.1.0")
+    implementation("io.github.sparkyofficial-ops:tonconnect:0.1.1")
 }
 ```
 
-В обычном Android- или JVM-проекте координаты `io.kton:tonconnect-android:0.1.0` и `io.kton:tonconnect-jvm:0.1.0`.
+В обычном Android- или JVM-проекте координаты `io.github.sparkyofficial-ops:tonconnect-android:0.1.1` и `io.github.sparkyofficial-ops:tonconnect-jvm:0.1.1`.
 
 ## Кошелёк
 
@@ -78,7 +78,7 @@ val desktop = TonConnect(
 - Universal link, custom scheme и `tc://` с `v`, `id`, `r`, `ret`.
 - `sendTransaction`, `signData`, `disconnect`, события `connect` / `connect_error` / `disconnect`.
 - Проверка подписи `ton_proof` (Ed25519) и привязка ключа к адресу через `walletStateInit`. Поддерживаются кошельки v2r1–v5r1, в том числе контракты Tonkeeper и MyTonWallet. Неизвестный код контракта соединение отклоняет.
-- Публикация `io.kton:tonconnect:0.1.0` (`publishToMavenLocal`). iOS-таргета нет: Kotlin/Native для iOS собирается только на macOS.
+- Публикация `io.github.sparkyofficial-ops:tonconnect:0.1.1` на Maven Central.
 
 ## Сборка
 

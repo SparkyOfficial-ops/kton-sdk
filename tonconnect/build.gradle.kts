@@ -1,8 +1,11 @@
+import com.vanniktech.maven.publish.SonatypeHost
+
 plugins {
     kotlin("multiplatform")
     kotlin("plugin.serialization")
     id("com.android.library")
-    id("maven-publish")
+    id("com.vanniktech.maven.publish")
+    id("signing")
 }
 
 android {
@@ -77,6 +80,37 @@ kotlin {
             implementation("io.ktor:ktor-server-core:3.1.1")
             implementation("io.ktor:ktor-server-cio:3.1.1")
             implementation("io.ktor:ktor-server-sse:3.1.1")
+        }
+    }
+}
+
+mavenPublishing {
+    publishToMavenCentral(SonatypeHost.CENTRAL_PORTAL)
+    signAllPublications()
+
+    coordinates("io.github.sparkyofficial-ops", "tonconnect", "0.1.1")
+
+    pom {
+        name.set("tonconnect")
+        description.set("TonConnect 2 Kotlin Multiplatform client — no WebView, native X25519 + NaCl crypto_box, HTTP SSE bridge.")
+        url.set("https://github.com/sparkyofficial-ops/kton-sdk")
+        licenses {
+            license {
+                name.set("MIT License")
+                url.set("https://opensource.org/licenses/MIT")
+            }
+        }
+        developers {
+            developer {
+                id.set("sparkyofficial-ops")
+                name.set("sparkyofficial-ops")
+                url.set("https://github.com/sparkyofficial-ops")
+            }
+        }
+        scm {
+            url.set("https://github.com/sparkyofficial-ops/kton-sdk")
+            connection.set("scm:git:git://github.com/sparkyofficial-ops/kton-sdk.git")
+            developerConnection.set("scm:git:ssh://git@github.com/sparkyofficial-ops/kton-sdk.git")
         }
     }
 }
