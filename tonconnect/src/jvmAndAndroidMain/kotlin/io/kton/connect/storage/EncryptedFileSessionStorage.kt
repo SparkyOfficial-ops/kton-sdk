@@ -1,6 +1,8 @@
 package io.kton.connect.storage
 
 import io.kton.connect.protocol.ProtocolJson
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -15,16 +17,16 @@ class EncryptedFileSessionStorage(
         require(key.size == 32) { "Session key must be 32 bytes" }
     }
 
-    override suspend fun load(): StoredSession? {
-        if (!file.isFile || file.length() == 0L) return null
+    override suspend fun load(): StoredSession? = withContext(Dispatchers.IO) {
+        if (!file.isFile || file.length() == 0L) return@withContext null
         val plain = decrypt(file.readBytes(), key)
-        return ProtocolJson.decodeFromString(StoredSession.serializer(), plain.decodeToString())
+        ProtocolJson.decodeFromString(StoredSession.serializer(), plain.decodeToString())
     }
 
-    override suspend fun save(session: StoredSession?) {
+    override suspend fun save(session: StoredSession?) = withContext(Dispatchers.IO) {
         if (session == null) {
             file.delete()
-            return
+            return@withContext
         }
         val plain = ProtocolJson.encodeToString(StoredSession.serializer(), session).encodeToByteArray()
         val tmp = File(file.parentFile, file.name + ".tmp")
