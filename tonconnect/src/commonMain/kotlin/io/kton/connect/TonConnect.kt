@@ -105,18 +105,18 @@ open class TonConnectException(message: String, cause: Throwable? = null) : Runt
 
 class WalletException(val code: Int, message: String) : TonConnectException(message)
 
-/**
- * TonConnect 2 client for a native app.
- *
- * [connect] returns the universal link. The same string is the QR payload.
- * Opening it is the app's job (an Android intent, a desktop browser, a QR view).
- * [sendTransaction] suspends until the wallet signs and also emits
- * [TonConnectEvent.TransactionSigned], so callbacks and coroutines both work.
- */
 fun interface WalletIdentity {
     fun matches(address: String, publicKeyHex: String, walletStateInit: String): Boolean
 }
 
+/**
+ * TonConnect 2 client for a native app.
+ *
+ * [connect] returns the universal link, which also serves as the QR payload.
+ * The app is responsible for opening it (an Android intent, a desktop browser, or a QR view).
+ * [sendTransaction] suspends until the wallet signs and emits
+ * [TonConnectEvent.TransactionSigned], so both coroutines and callbacks work.
+ */
 class TonConnect(
     val manifestUrl: String,
     private val storage: SessionStorage = MemorySessionStorage(),

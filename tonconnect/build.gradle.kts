@@ -88,11 +88,11 @@ mavenPublishing {
     publishToMavenCentral(SonatypeHost.CENTRAL_PORTAL)
     signAllPublications()
 
-    coordinates("io.github.sparkyofficial-ops", "tonconnect", "0.1.1")
+    coordinates(group.toString(), "tonconnect", version.toString())
 
     pom {
         name.set("tonconnect")
-        description.set("TonConnect 2 Kotlin Multiplatform client — no WebView, native X25519 + NaCl crypto_box, HTTP SSE bridge.")
+        description.set("TonConnect 2 Kotlin Multiplatform client without WebView, using native X25519, NaCl crypto_box, and an HTTP SSE bridge.")
         url.set("https://github.com/sparkyofficial-ops/kton-sdk")
         licenses {
             license {
@@ -111,6 +111,19 @@ mavenPublishing {
             url.set("https://github.com/sparkyofficial-ops/kton-sdk")
             connection.set("scm:git:git://github.com/sparkyofficial-ops/kton-sdk.git")
             developerConnection.set("scm:git:ssh://git@github.com/sparkyofficial-ops/kton-sdk.git")
+        }
+    }
+}
+
+publishing {
+    repositories {
+        maven {
+            name = "GitHubPackages"
+            url = uri("https://maven.pkg.github.com/sparkyofficial-ops/kton-sdk")
+            credentials {
+                username = System.getenv("GITHUB_ACTOR") ?: findProperty("gpr.user")?.toString()
+                password = System.getenv("GITHUB_TOKEN") ?: findProperty("gpr.key")?.toString()
+            }
         }
     }
 }
