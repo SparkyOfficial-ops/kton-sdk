@@ -10,6 +10,11 @@ on:
         description: "Release tag (for example v0.1.1)"
         required: true
         type: string
+      publish_maven_central:
+        description: "Publish artifacts to Maven Central"
+        required: false
+        default: true
+        type: boolean
 
 permissions:
   contents: write
@@ -65,6 +70,7 @@ jobs:
         uses: PfauLabs/kotachi@v0.14.0
 
       - name: Publish to Maven Central
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish_maven_central }}
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}

@@ -1,5 +1,11 @@
 # kton: TonConnect 2 for Kotlin
 
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.sparkyofficial-ops/tonconnect)](https://central.sonatype.com/artifact/io.github.sparkyofficial-ops/tonconnect)
+[![CI](https://github.com/SparkyOfficial-ops/kton-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/SparkyOfficial-ops/kton-sdk/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/SparkyOfficial-ops/kton-sdk)](https://github.com/SparkyOfficial-ops/kton-sdk/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-sparkyofficial-FFDD00?logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/sparkyofficial)
+
 A native [TonConnect 2](https://github.com/ton-blockchain/ton-connect) client without WebView.
 The app talks to the wallet directly using X25519 keys, NaCl `crypto_box` matching the official JavaScript SDK, an HTTP SSE bridge, and universal links.
 
